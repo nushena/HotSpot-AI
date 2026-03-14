@@ -28,7 +28,7 @@ class Database:
                     platform TEXT,           -- 平台（如：微博、X、知乎）
                     title TEXT,              -- 热搜标题
                     tavily TEXT,             -- AI 处理后的文本
-                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP -- 抓取时间
+                    created_at DATETIME DEFAULT (datetime('now', '+8 hours')) -- 抓取时间
                 )
             ''')
 
@@ -40,7 +40,7 @@ class Database:
                     platform TEXT,           -- 平台（如：微博、X、知乎）
                     summary TEXT,            -- AI 生成的总结内容
                     report_type DATETIME,        -- 时间
-                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    created_at DATETIME DEFAULT (datetime('now', '+8 hours'))
                 )
             ''')
             # 删除昨天的数据

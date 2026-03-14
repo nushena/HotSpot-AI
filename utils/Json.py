@@ -86,7 +86,7 @@ class SaveJson:
             data["ai_reports"] = cleaned_ai_reports
             
             self._save_json_data(file_path, data)
-            log.info(f"已清理昨天的数据 ({yesterday_str})")
+            log.info(f"已清理昨天的Json数据 ({yesterday_str})")
         except Exception as e:
             log.error(f"清理昨天数据失败: {e}")
     

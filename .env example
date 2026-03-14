@@ -10,10 +10,8 @@ AiRules="你是一个热搜信息总结助手。我会给你一批热搜数据�
 # reddit cookie
 RedditCookie=
 
-# TavilyKey 去 https://app.tavily.com/ 申请
-TavilyKey1=
-TavilyKey2=
-TavilyKey3=
+# TavilyKey文件位置 去 https://app.tavily.com/ 申请
+TavilyKeyFile=TavilyKey.txt
 
 # 智普AI 去 https://openai.zhipuai.cn/ 申请
 ZhipuKey=
@@ -30,3 +28,8 @@ ModelScopeModel=deepseek-ai/DeepSeek-V3.2
 # NVIDIA 去 https://www.nvidia.cn/ 申请
 NvidiaKey=
 NvidiaModel=z-ai/glm4.7
+
+# custom api
+CustomApiUrl=https://apis.iflow.cn/v1
+CustomApiKey=
+CustomApiModel=qwen3-vl-plus

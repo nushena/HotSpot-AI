@@ -3,6 +3,7 @@ from utils.aiSearch import AiSearch
 from utils.chatGpt import ChatGpt
 from utils.database import Database
 from utils.Json import SaveJson
+import utils.aiSearch as aiSearch
 import logging
 import time
 import random
@@ -93,7 +94,7 @@ def main():
         
         log.info(f"获取到 {len(hotres)} 条热搜")
         
-        ai_res = ai.modelscope(platform, hotres)
+        ai_res = ai.tellAI(platform, hotres)
         print(ai_res)
         
         for item in hotres:
@@ -117,6 +118,7 @@ if __name__ == '__main__':
     log.info("---开始运行---")
     news=News()
     ai=ChatGpt()
+    ai.testAI()
     db=Database()
     SaveJson=SaveJson()
     main()

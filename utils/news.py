@@ -6,6 +6,7 @@ from . import aiSearch as aiSearch
 import os
 from dotenv import load_dotenv
 import json
+import time
 
 log = logging.getLogger(__name__)
 load_dotenv()
@@ -102,11 +103,26 @@ class News:
             log.error(f"方法不存在: {method_name}")
             return None
         
-        try:
-            return method()
-        except Exception as e:
-            log.error(f"获取热搜失败 {country}-{platform}: {e}")
-            return None
+        max_retries = 3
+        retry_delay = 2
+        
+        for attempt in range(max_retries):
+            try:
+                result = method()
+                if result is not None:
+                    return result
+                log.warning(f"第{attempt + 1}次获取热搜返回空结果，{retry_delay}秒后重试...")
+                time.sleep(retry_delay)
+            except Exception as e:
+                log.error(f"获取热搜失败 {country}-{platform} (第{attempt + 1}次尝试): {e}")
+                if attempt < max_retries - 1:
+                    log.warning(f"{retry_delay}秒后重试...")
+                    time.sleep(retry_delay)
+                    continue
+                return None
+        
+        log.error(f"获取热搜失败 {country}-{platform}，已重试{max_retries}次")
+        return None
     
     def nsRequest(self, url, method='GET', params=None, headers=None):
         

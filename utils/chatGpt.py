@@ -4,12 +4,14 @@ from dotenv import load_dotenv
 import json
 import logging
 import time
+import threading
 
 log = logging.getLogger(__name__)
 
 class ChatGpt:
     def __init__(self):
         load_dotenv()
+        self.choice=[]
         self.ZhipuKey = os.getenv('ZhipuKey')
         self.ZhipuModel = os.getenv('ZhipuModel')
         self.AiRules = os.getenv('AiRules')
@@ -19,6 +21,9 @@ class ChatGpt:
         self.ModelScopeModel = os.getenv('ModelScopeModel')
         self.NvidiaKey = os.getenv('NvidiaKey')
         self.NvidiaModel = os.getenv('NvidiaModel')
+        self.CustomApiUrl = os.getenv('CustomApiUrl')
+        self.CustomApiKey = os.getenv('CustomApiKey')
+        self.CustomApiModel = os.getenv('CustomApiModel')
         pass
     def _format_hot_item(self,name, text=None):
         if text is None:
@@ -121,10 +126,7 @@ class ChatGpt:
             }
             
             log.info(f"正在调用模型 {self.ZhipuModel}")
-            time1 = time.time()
             response = requests.post(url, headers=headers, json=data)
-            time2 = time.time()
-            log.info(f"模型 {self.ZhipuModel} 调用耗时: {round(time2 - time1, 2)} 秒")
             
             if response.status_code != 200:
                 log.error(f"智谱API请求失败，状态码: {response.status_code}")
@@ -179,10 +181,7 @@ class ChatGpt:
             }
             
             log.info(f"正在调用模型 {self.GeminiModel}")
-            time1 = time.time()
             response = requests.post(url, headers=headers, json=data)
-            time2 = time.time()
-            log.info(f"模型 {self.GeminiModel} 调用耗时: {round(time2 - time1, 2)} 秒")
             
             if response.status_code == 429:
                 log.error(f"Gemini API 配额超限 (429)")
@@ -246,10 +245,7 @@ class ChatGpt:
             }
             
             log.info(f"正在调用模型 {self.ModelScopeModel}")
-            time1 = time.time()
             response = requests.post(url, headers=headers, json=data)
-            time2 = time.time()
-            log.info(f"模型 {self.ModelScopeModel} 调用耗时: {round(time2 - time1, 2)} 秒")
             
             if response.status_code != 200:
                 log.error(f"ModelScope API请求失败，状态码: {response.status_code}")
@@ -300,10 +296,7 @@ class ChatGpt:
             }
             
             log.info(f"正在调用模型 {self.NvidiaModel}")
-            time1 = time.time()
             response = requests.post(url, headers=headers, json=data)
-            time2 = time.time()
-            log.info(f"模型 {self.NvidiaModel} 调用耗时: {round(time2 - time1, 2)} 秒")
             
             if response.status_code != 200:
                 log.error(f"NVIDIA API请求失败，状态码: {response.status_code}")
@@ -331,3 +324,130 @@ class ChatGpt:
             log.error(f"NVIDIA API调用发生未知异常: {e}")
             return f""
 
+    def customApi(self, name, text):
+        try:
+            if text is None:
+                log.error(f"{name}热搜文本为空")
+                return ""
+            
+            if not self.CustomApiUrl or not self.CustomApiKey or not self.CustomApiModel:
+                log.error("Custom API 配置不完整")
+                return ""
+            url = self.CustomApiUrl + "/chat/completions"
+            text = self._format_hot_item(name, text)
+            
+            headers = {
+                "Authorization": f"Bearer {self.CustomApiKey}",
+                "Content-Type": "application/json"
+            }
+            
+            data = {
+                "model": self.CustomApiModel,
+                "messages": [
+                    {"role": "user", "content": self.AiRules},
+                    {"role": "user", "content": text}
+                ]
+            }
+            
+            log.info(f"正在调用自定义 API 模型 {self.CustomApiModel}")
+            response = requests.post(url, headers=headers, json=data)
+            
+            if response.status_code != 200:
+                log.error(f"自定义 API 请求失败，状态码: {response.status_code}")
+                log.error(f"响应内容: {response.text}")
+                return f""
+            
+            try:
+                result = response.json()
+            except json.JSONDecodeError as e:
+                log.error(f"JSON 解析失败: {e}")
+                log.error(f"响应内容: {response.text}")
+                return f""
+            
+            try:
+                content = result['choices'][0]['message']['content']
+            except (KeyError, IndexError) as e:
+                log.error(f"响应数据结构异常: {e}")
+                log.error(f"响应内容: {result}")
+                return f""
+            
+            return content
+            
+        except requests.exceptions.RequestException as e:
+            log.error(f"网络请求异常: {e}")
+            return f""
+        except Exception as e:
+            log.error(f"自定义 API 调用发生未知异常: {e}")
+            return f""
+
+    def testAI(self):
+        log.info("正在测试AI模型")
+        text=f"Please reply to me with 'hello' and say nothing else"
+        results=[]
+        
+        # 测试智普AI
+        zhipuTime1=time.time()
+        zhipuResult=self.zhipu("测试", text)
+        zhipuTime=time.time()-zhipuTime1
+        if "hello" in zhipuResult:
+            log.info(f"智普AI 回复: {zhipuResult} 耗时: {round(zhipuTime, 2)} 秒")
+            results.append({"name": "智普AI", "result": zhipuResult, "time": zhipuTime})
+        
+        # 测试gemini
+        geminiTime1=time.time()
+        geminiResult=self.gemini("测试", text)
+        geminiTime=time.time()-geminiTime1
+        if "hello" in geminiResult:
+            log.info(f"gemini 回复: {geminiResult} 耗时: {round(geminiTime, 2)} 秒")
+            results.append({"name": "gemini", "result": geminiResult, "time": geminiTime})
+        
+        # 测试NVIDIA
+        nvidiaTime1=time.time()
+        nvidiaResult=self.nvidia("测试", text)
+        nvidiaTime=time.time()-nvidiaTime1
+        if "hello" in nvidiaResult:
+            log.info(f"NVIDIA 回复: {nvidiaResult} 耗时: {round(nvidiaTime, 2)} 秒")
+            results.append({"name": "NVIDIA", "result": nvidiaResult, "time": nvidiaTime})
+        
+        # 测试自定义API
+        customTime1=time.time()
+        customResult=self.customApi("测试", text)
+        customTime=time.time()-customTime1
+        if "hello" in customResult:
+            log.info(f"自定义API 回复: {customResult} 耗时: {round(customTime, 2)} 秒")
+            results.append({"name": "自定义API", "result": customResult, "time": customTime})
+        
+        # 按照耗时从快到慢排序
+        results.sort(key=lambda x: x["time"])
+        # 将排序后的结果添加到self.choice
+        self.choice=results
+        log.info(f"测速完成，共 {len(results)} 个模型可用，按速度排序: {[r['name'] for r in results]}")
+
+    def tellAI(self, name, text):
+        for item in self.choice:
+            model_name = item["name"]
+            log.info(f"尝试使用模型: {model_name}")
+            
+            result = ""
+            if model_name == "智普AI":
+                result = self.zhipu(name, text)
+            elif model_name == "femini":
+                result = self.gemini(name, text)
+            elif model_name == "NVIDIA":
+                result = self.nvidia(name, text)
+            elif model_name == "自定义API":
+                result = self.customApi(name, text)
+            else:
+                log.warning(f"未知模型: {model_name}")
+                continue
+            
+            if result:
+                log.info(f"模型 {model_name} 调用成功")
+                return result
+            else:
+                log.warning(f"模型 {model_name} 调用失败，尝试下一个模型")
+        
+        log.error("所有模型调用失败！")
+        return ""
+
+            
