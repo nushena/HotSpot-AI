@@ -71,12 +71,12 @@ class AiSearch:
                 except Exception as e:
                     error_msg = str(e).lower()
                     is_quota_error = any(ind in error_msg for ind in quota_error_indicators)
-                    
-                    log.warning(f"Tavily API调用异常 (第 {self.tavily_key_index + 1} 个Key, 尝试:{attempt + 1}): {e}")
+
+                    log.debug(f"Tavily API调用异常 (第 {self.tavily_key_index + 1} 个Key, 尝试:{attempt + 1}): {e}")
 
                     # 如果是额度问题，立即跳出内层循环，去外层切换 Key
                     if is_quota_error:
-                        log.warning("检测到配额或频率限制，准备切换下一个 API Key...")
+                        log.info("检测到配额或频率限制，准备切换下一个 API Key...")
                         break 
                     
                     # 如果是普通网络错误，进行重试
@@ -84,8 +84,8 @@ class AiSearch:
                         time.sleep(retry_delay)
                         continue
                     else:
-                        log.error("常规网络错误重试次数耗尽。")
-                        return "" # 纯网络问题多次失败，直接退出
+                        log.warning("常规网络错误重试次数耗尽")
+                        return ""
 
             # 如果内层由于 break 退出（说明遇到了配额问题），执行 Key 切换逻辑
             if self.tavily_key_index < len(self.tavily_keys) - 1:

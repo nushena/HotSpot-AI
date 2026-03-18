@@ -7,6 +7,7 @@ import os
 from dotenv import load_dotenv
 import json
 import time
+from utils.proxyManager import ProxyManager
 
 log = logging.getLogger(__name__)
 load_dotenv()
@@ -21,6 +22,7 @@ class News:
         self.AISearch=aiSearch.AiSearch()
         self.ua = fake_useragent.UserAgent()
         self.redditCookie=os.getenv("RedditCookie")
+        self.proxy_manager = ProxyManager()
         
         self.platform_mapping = {
             ('中国', 'weibo'): 'weibo',
@@ -116,7 +118,7 @@ class News:
             except Exception as e:
                 log.error(f"获取热搜失败 {country}-{platform} (第{attempt + 1}次尝试): {e}")
                 if attempt < max_retries - 1:
-                    log.warning(f"{retry_delay}秒后重试...")
+                    log.debug(f"{retry_delay}秒后重试...")
                     time.sleep(retry_delay)
                     continue
                 return None
@@ -124,19 +126,10 @@ class News:
         log.error(f"获取热搜失败 {country}-{platform}，已重试{max_retries}次")
         return None
     
-    def nsRequest(self, url, method='GET', params=None, headers=None):
-        
-        # headers=headers
-        if method == 'GET':
-            request = requests.get(url, params=params, headers=headers)
-        elif method == 'POST':
-            request = requests.post(url, params=params, headers=headers)
-        else:
-            log.error(f"不支持的请求方式: {method}")
-            return None
-        
-        if request.status_code == 200:
-            return request
+    def nsRequest(self, url, method='GET', params=None, headers=None, timeout=10):
+        response = self.proxy_manager.make_request(url, method=method, params=params, headers=headers, timeout=timeout)
+        if response and response.status_code == 200:
+            return response
         else:
             return None
     
@@ -274,8 +267,8 @@ class News:
                 "upgrade-insecure-requests": "1",
                 "user-agent": self.ua.chrome,
             }
-            request=requests.get(ApiUrl1, headers=headers,proxies={"http":"127.0.0.1:7890"})
-            reddit_response=request.json()
+            response=self.nsRequest(ApiUrl1, method='GET', params=parms, headers=headers)
+            weibo_response=response.json()
             
             reddit_list=[]
             
@@ -313,7 +306,7 @@ class News:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                             "(KHTML, like Gecko) Chrome/145.0 Safari/537.36"
             }
-            resp = requests.get(url, headers=headers, timeout=10)
+            resp = self.nsRequest(url, method='GET', headers=headers, timeout=10)
             resp.raise_for_status()
 
             # 提取 __NEXT_DATA__ JSON
@@ -363,7 +356,7 @@ class News:
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                             "(KHTML, like Gecko) Chrome/145.0 Safari/537.36"
         }
-        resp = requests.get(url, headers=header, timeout=10)
+        resp = self.nsRequest(url, method='GET', headers=header, timeout=10)
         resp=resp.text
         soup = BeautifulSoup(resp, "html.parser")
         tableItems = soup.find("table", class_="table-hover")
@@ -374,7 +367,7 @@ class News:
             tittle=item.text.strip()
             # 链接没用
             # link=item['href']
-            log.info(f"正在进行AI总结")
+            log.info(f"正在使用Tavily搜索总结")
             Tavily_result=self.AISearch.Tavily(search_text=f"{tittle}")
             trend_list.append({
                 "rank": index+1,

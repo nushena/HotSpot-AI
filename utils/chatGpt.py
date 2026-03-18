@@ -5,6 +5,7 @@ import json
 import logging
 import time
 import threading
+from utils.proxyManager import ProxyManager
 
 log = logging.getLogger(__name__)
 
@@ -14,7 +15,8 @@ class ChatGpt:
         self.choice=[]
         self.ZhipuKey = os.getenv('ZhipuKey')
         self.ZhipuModel = os.getenv('ZhipuModel')
-        self.AiRules = os.getenv('AiRules')
+        self.AiRulesEveryHours = os.getenv('AiRulesEveryHours')
+        self.AiRulesEveryDays = os.getenv('AiRulesEveryDay')
         self.GeminiKey = os.getenv('GeminiKey')
         self.GeminiModel = os.getenv('GeminiModel')
         self.ModelScopeKey = os.getenv('ModelScopeKey')
@@ -24,7 +26,9 @@ class ChatGpt:
         self.CustomApiUrl = os.getenv('CustomApiUrl')
         self.CustomApiKey = os.getenv('CustomApiKey')
         self.CustomApiModel = os.getenv('CustomApiModel')
+        self.proxy_manager = ProxyManager()
         pass
+    
     def _format_hot_item(self,name, text=None):
         if text is None:
             return ""
@@ -103,7 +107,7 @@ class ChatGpt:
             return "\n".join(update_text_list)
         return str(text)
 
-    def zhipu(self, name, text):
+    def zhipu(self, name, text, rules=None):
         try:
             if text is None:
                 log.error(f"{name}热搜文本为空")
@@ -120,16 +124,16 @@ class ChatGpt:
             data = {
                 "model": self.ZhipuModel,
                 "messages": [
-                    {"role": "user", "content": self.AiRules},
+                    {"role": "user", "content": rules or self.AiRulesEveryHours},
                     {"role": "user", "content": text}
                 ]
             }
             
-            log.info(f"正在调用模型 {self.ZhipuModel}")
-            response = requests.post(url, headers=headers, json=data)
-            
-            if response.status_code != 200:
-                log.error(f"智谱API请求失败，状态码: {response.status_code}")
+            log.debug(f"正在调用模型 {self.ZhipuModel}")
+            response = self.proxy_manager.make_ai_request(url, headers, data, use_proxy=False)
+
+            if not response or response.status_code != 200:
+                log.error(f"智谱API请求失败")
                 return f""
             
             try:
@@ -154,7 +158,7 @@ class ChatGpt:
             log.error(f"智谱API调用发生未知异常: {e}")
             return f""
 
-    def gemini(self, name, text):
+    def gemini(self, name, text, rules=None):
         try:
             if text is None:
                 log.error(f"{name}热搜文本为空")
@@ -173,31 +177,18 @@ class ChatGpt:
                     {
                         "parts": [
                             {
-                                "text": self.AiRules + "\n\n" + text
+                                "text": (rules or self.AiRulesEveryHours) + "\n\n" + text
                             }
                         ]
                     }
                 ]
             }
             
-            log.info(f"正在调用模型 {self.GeminiModel}")
-            response = requests.post(url, headers=headers, json=data)
-            
-            if response.status_code == 429:
-                log.error(f"Gemini API 配额超限 (429)")
-                try:
-                    error_data = response.json()
-                    if 'error' in error_data and 'details' in error_data['error']:
-                        for detail in error_data['error']['details']:
-                            if '@type' in detail and 'QuotaFailure' in detail['@type']:
-                                log.error(f"配额详情: {detail}")
-                                return f""
-                except:
-                    pass
-                return f""
-            
-            if response.status_code != 200:
-                log.error(f"Gemini API 请求失败，状态码: {response.status_code}")
+            log.debug(f"正在调用模型 {self.GeminiModel}")
+            response = self.proxy_manager.make_ai_request(url, headers, data, use_proxy=True)
+
+            if not response or response.status_code != 200:
+                log.error(f"Gemini API请求失败")
                 return f""
             
             try:
@@ -222,7 +213,7 @@ class ChatGpt:
             log.error(f"Gemini API 调用发生未知异常: {e}")
             return f""
 
-    def modelscope(self, name, text):
+    def modelscope(self, name, text, rules=None):
         try:
             if text is None:
                 log.error(f"{name}热搜文本为空")
@@ -239,16 +230,16 @@ class ChatGpt:
             data = {
                 "model": self.ModelScopeModel,
                 "messages": [
-                    {"role": "user", "content": self.AiRules},
+                    {"role": "user", "content": (rules or self.AiRulesEveryHours)},
                     {"role": "user", "content": text}
                 ]
             }
             
-            log.info(f"正在调用模型 {self.ModelScopeModel}")
-            response = requests.post(url, headers=headers, json=data)
-            
-            if response.status_code != 200:
-                log.error(f"ModelScope API请求失败，状态码: {response.status_code}")
+            log.debug(f"正在调用模型 {self.ModelScopeModel}")
+            response = self.proxy_manager.make_ai_request(url, headers, data, use_proxy=False)
+
+            if not response or response.status_code != 200:
+                log.error(f"ModelScope API请求失败")
                 return f""
             
             try:
@@ -273,7 +264,7 @@ class ChatGpt:
             log.error(f"ModelScope API调用发生未知异常: {e}")
             return f""
 
-    def nvidia(self, name, text):
+    def nvidia(self, name, text, rules=None):
         try:
             if text is None:
                 log.error(f"{name}热搜文本为空")
@@ -290,16 +281,16 @@ class ChatGpt:
             data = {
                 "model": self.NvidiaModel,
                 "messages": [
-                    {"role": "user", "content": self.AiRules},
+                    {"role": "user", "content": (rules or self.AiRulesEveryHours)},
                     {"role": "user", "content": text}
                 ]
             }
             
-            log.info(f"正在调用模型 {self.NvidiaModel}")
-            response = requests.post(url, headers=headers, json=data)
-            
-            if response.status_code != 200:
-                log.error(f"NVIDIA API请求失败，状态码: {response.status_code}")
+            log.debug(f"正在调用模型 {self.NvidiaModel}")
+            response = self.proxy_manager.make_ai_request(url, headers, data, use_proxy=True)
+
+            if not response or response.status_code != 200:
+                log.error(f"NVIDIA API请求失败")
                 return f""
             
             try:
@@ -324,7 +315,7 @@ class ChatGpt:
             log.error(f"NVIDIA API调用发生未知异常: {e}")
             return f""
 
-    def customApi(self, name, text):
+    def customApi(self, name, text, rules=None):
         try:
             if text is None:
                 log.error(f"{name}热搜文本为空")
@@ -344,17 +335,16 @@ class ChatGpt:
             data = {
                 "model": self.CustomApiModel,
                 "messages": [
-                    {"role": "user", "content": self.AiRules},
+                    {"role": "user", "content": (rules or self.AiRulesEveryHours)},
                     {"role": "user", "content": text}
                 ]
             }
             
-            log.info(f"正在调用自定义 API 模型 {self.CustomApiModel}")
-            response = requests.post(url, headers=headers, json=data)
-            
-            if response.status_code != 200:
-                log.error(f"自定义 API 请求失败，状态码: {response.status_code}")
-                log.error(f"响应内容: {response.text}")
+            log.debug(f"正在调用自定义 API 模型 {self.CustomApiModel}")
+            response = self.proxy_manager.make_ai_request(url, headers, data, use_proxy=False)
+
+            if not response or response.status_code != 200:
+                log.error(f"自定义 API 请求失败")
                 return f""
             
             try:
@@ -381,40 +371,49 @@ class ChatGpt:
             return f""
 
     def testAI(self):
-        log.info("正在测试AI模型")
+        log.debug("正在测试AI模型")
+        testRules="You are a helpful assistant. Please follow the user's instructions precisely and respond concisely."
         text=f"Please reply to me with 'hello' and say nothing else"
         results=[]
         
         # 测试智普AI
         zhipuTime1=time.time()
-        zhipuResult=self.zhipu("测试", text)
+        zhipuResult=self.zhipu("测试", text,testRules)
         zhipuTime=time.time()-zhipuTime1
         if "hello" in zhipuResult:
-            log.info(f"智普AI 回复: {zhipuResult} 耗时: {round(zhipuTime, 2)} 秒")
+            log.debug(f"智普AI 回复: {zhipuResult} 耗时: {round(zhipuTime, 2)} 秒")
             results.append({"name": "智普AI", "result": zhipuResult, "time": zhipuTime})
         
         # 测试gemini
         geminiTime1=time.time()
-        geminiResult=self.gemini("测试", text)
+        geminiResult=self.gemini("测试", text,testRules)
         geminiTime=time.time()-geminiTime1
         if "hello" in geminiResult:
-            log.info(f"gemini 回复: {geminiResult} 耗时: {round(geminiTime, 2)} 秒")
+            log.debug(f"gemini 回复: {geminiResult} 耗时: {round(geminiTime, 2)} 秒")
             results.append({"name": "gemini", "result": geminiResult, "time": geminiTime})
+        
+        # 测试 modelscope
+        modelscopeTime1=time.time()
+        modelscopeResult=self.modelscope("测试", text,testRules)
+        modelscopeTime=time.time()-modelscopeTime1
+        if "hello" in modelscopeResult:
+            log.debug(f"modelscope 回复: {modelscopeResult} 耗时: {round(modelscopeTime, 2)} 秒")
+            results.append({"name": "modelscope", "result": modelscopeResult, "time": modelscopeTime})
         
         # 测试NVIDIA
         nvidiaTime1=time.time()
-        nvidiaResult=self.nvidia("测试", text)
+        nvidiaResult=self.nvidia("测试", text,testRules)
         nvidiaTime=time.time()-nvidiaTime1
         if "hello" in nvidiaResult:
-            log.info(f"NVIDIA 回复: {nvidiaResult} 耗时: {round(nvidiaTime, 2)} 秒")
+            log.debug(f"NVIDIA 回复: {nvidiaResult} 耗时: {round(nvidiaTime, 2)} 秒")
             results.append({"name": "NVIDIA", "result": nvidiaResult, "time": nvidiaTime})
         
         # 测试自定义API
         customTime1=time.time()
-        customResult=self.customApi("测试", text)
+        customResult=self.customApi("测试", text,testRules)
         customTime=time.time()-customTime1
         if "hello" in customResult:
-            log.info(f"自定义API 回复: {customResult} 耗时: {round(customTime, 2)} 秒")
+            log.debug(f"自定义API 回复: {customResult} 耗时: {round(customTime, 2)} 秒")
             results.append({"name": "自定义API", "result": customResult, "time": customTime})
         
         # 按照耗时从快到慢排序
@@ -423,26 +422,30 @@ class ChatGpt:
         self.choice=results
         log.info(f"测速完成，共 {len(results)} 个模型可用，按速度排序: {[r['name'] for r in results]}")
 
-    def tellAI(self, name, text):
+    def tellAI(self, name, text, rules=None):
         for item in self.choice:
             model_name = item["name"]
-            log.info(f"尝试使用模型: {model_name}")
+            log.debug(f"尝试使用模型: {model_name}")
             
             result = ""
+            if(rules == "每日总结"):
+                rules = self.AiRulesEveryDays
             if model_name == "智普AI":
-                result = self.zhipu(name, text)
-            elif model_name == "femini":
-                result = self.gemini(name, text)
+                result = self.zhipu(name, text, rules)
+            elif model_name == "gemini":
+                result = self.gemini(name, text, rules) 
+            elif model_name == "modelscope":
+                result = self.modelscope(name, text, rules)
             elif model_name == "NVIDIA":
-                result = self.nvidia(name, text)
+                result = self.nvidia(name, text, rules)
             elif model_name == "自定义API":
-                result = self.customApi(name, text)
+                result = self.customApi(name, text, rules)
             else:
                 log.warning(f"未知模型: {model_name}")
                 continue
             
             if result:
-                log.info(f"模型 {model_name} 调用成功")
+                log.debug(f"模型 {model_name} 调用成功")
                 return result
             else:
                 log.warning(f"模型 {model_name} 调用失败，尝试下一个模型")
