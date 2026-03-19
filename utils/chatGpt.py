@@ -375,47 +375,31 @@ class ChatGpt:
         testRules="You are a helpful assistant. Please follow the user's instructions precisely and respond concisely."
         text=f"Please reply to me with 'hello' and say nothing else"
         results=[]
-        
-        # 测试智普AI
-        zhipuTime1=time.time()
-        zhipuResult=self.zhipu("测试", text,testRules)
-        zhipuTime=time.time()-zhipuTime1
-        if "hello" in zhipuResult:
-            log.debug(f"智普AI 回复: {zhipuResult} 耗时: {round(zhipuTime, 2)} 秒")
-            results.append({"name": "智普AI", "result": zhipuResult, "time": zhipuTime})
-        
-        # 测试gemini
-        geminiTime1=time.time()
-        geminiResult=self.gemini("测试", text,testRules)
-        geminiTime=time.time()-geminiTime1
-        if "hello" in geminiResult:
-            log.debug(f"gemini 回复: {geminiResult} 耗时: {round(geminiTime, 2)} 秒")
-            results.append({"name": "gemini", "result": geminiResult, "time": geminiTime})
-        
-        # 测试 modelscope
-        modelscopeTime1=time.time()
-        modelscopeResult=self.modelscope("测试", text,testRules)
-        modelscopeTime=time.time()-modelscopeTime1
-        if "hello" in modelscopeResult:
-            log.debug(f"modelscope 回复: {modelscopeResult} 耗时: {round(modelscopeTime, 2)} 秒")
-            results.append({"name": "modelscope", "result": modelscopeResult, "time": modelscopeTime})
-        
-        # 测试NVIDIA
-        nvidiaTime1=time.time()
-        nvidiaResult=self.nvidia("测试", text,testRules)
-        nvidiaTime=time.time()-nvidiaTime1
-        if "hello" in nvidiaResult:
-            log.debug(f"NVIDIA 回复: {nvidiaResult} 耗时: {round(nvidiaTime, 2)} 秒")
-            results.append({"name": "NVIDIA", "result": nvidiaResult, "time": nvidiaTime})
-        
-        # 测试自定义API
-        customTime1=time.time()
-        customResult=self.customApi("测试", text,testRules)
-        customTime=time.time()-customTime1
-        if "hello" in customResult:
-            log.debug(f"自定义API 回复: {customResult} 耗时: {round(customTime, 2)} 秒")
-            results.append({"name": "自定义API", "result": customResult, "time": customTime})
-        
+        lock=threading.Lock()
+
+        models=[
+            ("智普AI", self.zhipu),
+            ("gemini", self.gemini),
+            ("modelscope", self.modelscope),
+            ("NVIDIA", self.nvidia),
+            ("自定义API", self.customApi),
+        ]
+
+        def _test(name, fn):
+            t1=time.time()
+            result=fn("测试", text, testRules)
+            elapsed=time.time()-t1
+            if "hello" in result.lower():
+                log.debug(f"{name} 回复: {result} 耗时: {round(elapsed, 2)} 秒")
+                with lock:
+                    results.append({"name": name, "result": result, "time": elapsed})
+
+        threads=[threading.Thread(target=_test, args=(name, fn)) for name, fn in models]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
         # 按照耗时从快到慢排序
         results.sort(key=lambda x: x["time"])
         # 将排序后的结果添加到self.choice

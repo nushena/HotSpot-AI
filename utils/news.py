@@ -268,10 +268,10 @@ class News:
                 "user-agent": self.ua.chrome,
             }
             response=self.nsRequest(ApiUrl1, method='GET', params=parms, headers=headers)
-            weibo_response=response.json()
-            
+            reddit_response=response.json()
+
             reddit_list=[]
-            
+
             reddit_data=reddit_response['data']['children']
             reddit_num = int(len(reddit_data) / 2)
             for index,item in enumerate(reddit_data):

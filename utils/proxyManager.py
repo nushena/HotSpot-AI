@@ -43,7 +43,8 @@ class ProxyManager:
                 ip = resp.text.strip()
                 if ip:
                     return ip
-            except Exception:
+            except Exception as e:
+                log.debug(f"IP查询服务 {url} 失败: {e}")
                 continue
         return None
 

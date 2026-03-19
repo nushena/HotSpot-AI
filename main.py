@@ -19,7 +19,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 
 # 定义需要采集热搜的国家和平台列表
 tasks=[
-    # {"country": "中国", "platform": "weibo"},
+    {"country": "中国", "platform": "weibo"},
     {"country": "中国", "platform": "douyin"},
     {"country": "美国", "platform": "reddit"},
     {"country": "日本", "platform": "yahooJP"},
@@ -185,6 +185,7 @@ def main():
         ai_report_days()
 
 if __name__ == '__main__':
+    StartTime=time.time()
     log.info("---开始运行---")
     # 初始化
     news=News()
@@ -198,3 +199,5 @@ if __name__ == '__main__':
     testProxy()
     main()
     log.info("---运行结束---")
+    EndTime=time.time()
+    log.info(f"运行耗时: {round((EndTime-StartTime)/60, 2)} 分钟")
